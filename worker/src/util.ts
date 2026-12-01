@@ -87,10 +87,14 @@ async function webhookNotify(webhook: WebhookConfig, message: string) {
     return
   }
 
-  console.log(
-    'Sending webhook notification: ' + JSON.stringify(message) + ' to webhook ' + webhook.url
-  )
   try {
+    // Webhook URLs, headers and bodies usually carry secrets, so only the origin is logged
+    console.log(
+      'Sending webhook notification: ' +
+        JSON.stringify(message) +
+        ' to webhook ' +
+        new URL(webhook.url).origin
+    )
     let url = webhook.url
     let method = webhook.method
     let headers = new Headers(webhook.headers as any)
@@ -127,11 +131,7 @@ async function webhookNotify(webhook: WebhookConfig, message: string) {
         throw 'Unrecognized payload type: ' + webhook.payloadType
     }
 
-    console.log(
-      `Webhook finalized parameters: ${method} ${url}, headers ${JSON.stringify(
-        Object.fromEntries(headers.entries())
-      )}, body ${JSON.stringify(body)}`
-    )
+    console.log(`Webhook finalized parameters: ${method} ${new URL(url).origin}`)
     const resp = await fetchTimeout(url, webhook.timeout ?? 5000, { method, headers, body })
 
     if (!resp.ok) {
