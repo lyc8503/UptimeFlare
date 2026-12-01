@@ -4,6 +4,7 @@ import { workerConfig } from '../../uptime.config'
 import { doMonitor, getStatus } from './monitor'
 import { formatAndNotify, getWorkerLocation } from './util'
 import { CompactedMonitorStateWrapper, getFromStore, setToStore } from './store'
+import { shouldNotifyDown, shouldNotifyUp } from './notification'
 import pLimit from 'p-limit'
 
 export interface Env {
@@ -69,14 +70,10 @@ const Worker = {
           state.setIncident(monitor.id, state.incidentLen(monitor.id) - 1, lastIncident)
 
           monitorStatusChanged = true
+          const downNotified = state.isDownNotified(monitor.id, lastIncident.start[0])
+          state.clearDownNotified(monitor.id)
           try {
-            if (
-              // grace period not set OR ...
-              workerConfig.notification?.gracePeriod === undefined ||
-              // only when we have sent a notification for DOWN status, we will send a notification for UP status (within 30 seconds of possible drift)
-              currentTimeSecond - lastIncident.start[0] >=
-                (workerConfig.notification.gracePeriod + 1) * 60 - 30
-            ) {
+            if (shouldNotifyUp(workerConfig.notification ?? {}, downNotified)) {
               await formatAndNotify(monitor, true, lastIncident.start[0], currentTimeSecond, 'OK')
             } else {
               console.log(
@@ -120,37 +117,26 @@ const Worker = {
 
         const currentIncident = state.getIncident(monitor.id, state.incidentLen(monitor.id) - 1)
         try {
+          const downNotified = state.isDownNotified(monitor.id, currentIncident.start[0])
           if (
-            // monitor status changed AND...
-            (monitorStatusChanged &&
-              // grace period not set OR ...
-              (workerConfig.notification?.gracePeriod === undefined ||
-                // have sent a notification for DOWN status
-                currentTimeSecond - currentIncident.start[0] >=
-                  (workerConfig.notification.gracePeriod + 1) * 60 - 30)) ||
-            // grace period is set AND...
-            (workerConfig.notification?.gracePeriod !== undefined &&
-              // grace period is met
-              currentTimeSecond - currentIncident.start[0] >=
-                workerConfig.notification.gracePeriod * 60 - 30 &&
-              currentTimeSecond - currentIncident.start[0] <
-                workerConfig.notification.gracePeriod * 60 + 30)
+            shouldNotifyDown(workerConfig.notification ?? {}, {
+              incidentStart: currentIncident.start[0],
+              now: currentTimeSecond,
+              statusChanged: monitorStatusChanged,
+              downNotified,
+            })
           ) {
-            if (
-              currentIncident.start[0] !== currentTimeSecond &&
-              workerConfig.notification?.skipErrorChangeNotification
-            ) {
-              console.log(
-                'Skipping notification for following error reason change due to user config'
-              )
-            } else {
-              await formatAndNotify(
-                monitor,
-                false,
-                currentIncident.start[0],
-                currentTimeSecond,
-                status.err
-              )
+            await formatAndNotify(
+              monitor,
+              false,
+              currentIncident.start[0],
+              currentTimeSecond,
+              status.err
+            )
+            if (!downNotified && workerConfig.notification?.gracePeriod !== undefined) {
+              state.setDownNotified(monitor.id, currentIncident.start[0])
+              // persist now, the write cooldown could otherwise lose the record
+              statusChanged = true
             }
           } else {
             console.log(

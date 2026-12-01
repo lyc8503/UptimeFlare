@@ -136,6 +136,9 @@ export type MonitorStateCompacted = {
     }
   >
 
+  // monitor id -> start[0] of the incident a DOWN notification was sent for
+  downNotified?: Record<string, number>
+
   // latency in stored in columnar format
   // also uses Run-length encoding for loc & Base64 encoding for number arrays
   latency: Record<
