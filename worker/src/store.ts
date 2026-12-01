@@ -177,6 +177,21 @@ export class CompactedMonitorStateWrapper {
     incidents.error.unshift(incident.error)
   }
 
+  isDownNotified(monitorId: string, incidentStart: number): boolean {
+    return this.data.downNotified?.[monitorId] === incidentStart
+  }
+
+  setDownNotified(monitorId: string, incidentStart: number) {
+    this.data.downNotified ??= {}
+    this.data.downNotified[monitorId] = incidentStart
+  }
+
+  clearDownNotified(monitorId: string) {
+    if (this.data.downNotified) {
+      delete this.data.downNotified[monitorId]
+    }
+  }
+
   latencyLen(monitorId: string): number {
     const latencies = this.data.latency[monitorId]
     if (!latencies) return 0
