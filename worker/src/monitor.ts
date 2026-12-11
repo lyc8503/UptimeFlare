@@ -2,6 +2,9 @@ import { Env } from '.'
 import { MonitorTarget } from '../../types/config'
 import { withTimeout, fetchTimeout } from './util'
 
+// The probe failed on its side, so the check could not tell whether the target is up.
+class InconclusiveCheckError extends Error {}
+
 function isIpAddress(hostname: string): boolean {
   // `URL.hostname` strips brackets for IPv6, so a `:` reliably indicates an IPv6 literal here.
   if (hostname.includes(':')) return true
@@ -196,6 +199,20 @@ export async function getStatusWithGlobalPing(
       )}, time elapsed: ${Date.now() - pollStart}ms`
     )
 
+    const probeResult = measurementResult.results[0].result
+
+    if (
+      probeResult.status === 'offline' ||
+      (probeResult.status === 'failed' &&
+        ['internal', 'resolver'].includes(probeResult.failureSource))
+    ) {
+      const reason =
+        probeResult.status === 'offline' ? 'probe offline' : `${probeResult.failureSource} failure`
+      throw new InconclusiveCheckError(
+        `inconclusive probe result (${reason}): ${probeResult.rawOutput.slice(0, 64)}`
+      )
+    }
+
     if (
       measurementResult.status !== 'finished' ||
       measurementResult.results[0].result.status !== 'finished'
@@ -252,6 +269,8 @@ export async function getStatusWithGlobalPing(
       }
     }
   } catch (e: any) {
+    if (e instanceof InconclusiveCheckError) throw e
+
     console.log(`Globalping ${monitor.name} errored with ${e}`)
     return {
       location: 'ERROR',
@@ -394,6 +413,9 @@ export async function doMonitor(monitor: MonitorTarget, defaultLocation: string,
       if (monitor.checkProxyFallback) {
         console.log('Falling back to local check...')
         status = await getStatus(monitor)
+      } else if (err instanceof InconclusiveCheckError) {
+        checkLocation = 'ERROR'
+        status = { ping: 0, up: false, err: 'Globalping error: ' + err.message }
       } else {
         // TODO: more consistent error handling (throw or return?)
         status = { ping: 0, up: false, err: 'Unknown check proxy error' }
