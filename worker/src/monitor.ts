@@ -170,7 +170,8 @@ export async function getStatusWithGlobalPing(
     }
 
     // Ping monitors can ask several probes (`probes=N`), the target is up if any of them gets a reply
-    const probes = Number(gpUrl.searchParams.get('probes') || 1)
+    // Globalping accepts at most 500 probes per measurement
+    const probes = Math.min(Math.floor(Number(gpUrl.searchParams.get('probes'))) || 1, 500)
     if ((monitor.method === 'TCP_PING' || monitor.method === 'ICMP_PING') && probes > 1) {
       globalPingRequest = { ...globalPingRequest, limit: probes }
     }
