@@ -37,9 +37,9 @@ async function getStatus(monitor) {
     // TCP port endpoint monitor
     let host, port
     try {
-      // This is not a real https connection, but we need to add a dummy `https://` to parse the hostname & port
+      // We add a dummy `tcp://` to parse the hostname & port without stripping default 443/80
       // TODO: ipv6 buggy
-      const parsed = new URL('https://' + monitor.target)
+      const parsed = new URL('tcp://' + monitor.target)
       host = parsed.hostname
       port = parsed.port
 
