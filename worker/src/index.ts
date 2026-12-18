@@ -131,17 +131,11 @@ const Worker = {
             // monitor status changed AND...
             (monitorStatusChanged &&
               // grace period not set OR ...
-              (workerConfig.notification?.gracePeriod === undefined ||
+              (gracePeriod === undefined ||
                 // have sent a notification for DOWN status
-                currentTimeSecond - currentIncident.start[0] >=
-                  (workerConfig.notification.gracePeriod + 1) * 60 - 30)) ||
-            // grace period is set AND...
-            (workerConfig.notification?.gracePeriod !== undefined &&
-              // grace period is met
-              currentTimeSecond - currentIncident.start[0] >=
-                workerConfig.notification.gracePeriod * 60 - 30 &&
-              currentTimeSecond - currentIncident.start[0] <
-                workerConfig.notification.gracePeriod * 60 + 30)
+                downFor >= (gracePeriod + 1) * 60 - 30)) ||
+            // grace period is set AND is met
+            (gracePeriod !== undefined && isFirstNotification)
           ) {
             if (!isFirstNotification && workerConfig.notification?.skipErrorChangeNotification) {
               console.log(
@@ -158,12 +152,7 @@ const Worker = {
             }
           } else {
             console.log(
-              `Grace period (${workerConfig.notification
-                ?.gracePeriod}m) not met or no change (currently down for ${
-                currentTimeSecond - currentIncident.start[0]
-              }s, changed ${monitorStatusChanged}), skipping webhook DOWN notification for ${
-                monitor.name
-              }`
+              `Grace period (${gracePeriod}m) not met or no change (currently down for ${downFor}s, changed ${monitorStatusChanged}), skipping webhook DOWN notification for ${monitor.name}`
             )
           }
 
