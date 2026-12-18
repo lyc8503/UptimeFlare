@@ -47,13 +47,20 @@ export default function OutageLog({
     return result.sort((a, b) => b.start - a.start)
   }, [compactedStateStr, monitors])
 
-  const filtered = outages.filter((outage) => {
-    const d = new Date(outage.start * 1000)
-    const outageMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
-    return outageMonth === month && (!monitorId || outage.monitor.id === monitorId)
-  })
-
   const currentTime = Math.round(Date.now() / 1000)
+
+  // Keep every outage that overlaps the selected month (local time), including ongoing ones
+  // and ones that started in an earlier month
+  const [year, monthIndex] = month.split('-').map(Number)
+  const monthStart = new Date(year, monthIndex - 1, 1).getTime() / 1000
+  const monthEnd = new Date(year, monthIndex, 1).getTime() / 1000
+  const filtered = outages.filter(
+    (outage) =>
+      outage.start < monthEnd &&
+      (outage.end ?? currentTime) >= monthStart &&
+      (!monitorId || outage.monitor.id === monitorId)
+  )
+
   const duration = (seconds: number) =>
     moment.preciseDiff(moment(0), moment(Math.max(seconds, 60) * 1000))
 
@@ -91,7 +98,9 @@ export default function OutageLog({
                       duration(outage.end - outage.start)
                     )}
                   </Table.Td>
-                  <Table.Td style={{ wordBreak: 'break-word' }}>{outage.reasons.join(' → ')}</Table.Td>
+                  <Table.Td style={{ wordBreak: 'break-word' }}>
+                    {outage.reasons.join(' → ')}
+                  </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
