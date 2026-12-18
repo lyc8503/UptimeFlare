@@ -5,11 +5,13 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev --test-scheduled --persist-to ../.wrangler/state",
-    "start": "wrangler dev"
+    "start": "wrangler dev",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250410.0",
     "typescript": "^5.0.4",
+    "vitest": "^5.1.2",
     "wrangler": "^4.54.0"
   },
   "dependencies": {
