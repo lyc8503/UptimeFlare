@@ -25,10 +25,13 @@ export default async function handler(req: NextRequest): Promise<Response> {
     return new Response('Method not allowed\n', { status: 405, headers })
   }
 
-  // An unknown monitor and a wrong token get the same answer
-  const notFound = () => new Response('Not found\n', { status: 404, headers })
+  // HEAD responses carry no body
+  const body = (text: string) => (req.method === 'HEAD' ? null : text)
 
-  const match = /\/api\/push\/([^/]+)\/([^/]+)$/.exec(new URL(req.url).pathname)
+  // An unknown monitor and a wrong token get the same answer
+  const notFound = () => new Response(body('Not found\n'), { status: 404, headers })
+
+  const match = /^\/api\/push\/([^/]+)\/([^/]+)\/?$/.exec(new URL(req.url).pathname)
   if (match === null) return notFound()
 
   let id: string, token: string
@@ -50,5 +53,5 @@ export default async function handler(req: NextRequest): Promise<Response> {
     await setLastPush(process.env as any, monitor.id, currentTimeSecond)
   }
 
-  return new Response('OK\n', { headers })
+  return new Response(body('OK\n'), { headers })
 }
