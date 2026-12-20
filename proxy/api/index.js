@@ -155,6 +155,22 @@ async function getStatus(monitor) {
 
 app.use(express.json())
 
+// Optional shared secret. Set PROXY_TOKEN and append `?token=<PROXY_TOKEN>` to the checkProxy URL.
+const proxyToken = process.env.PROXY_TOKEN
+if (!proxyToken) {
+  console.warn('WARNING: PROXY_TOKEN is not set, anyone can use this check proxy to send requests')
+}
+
+app.use((req, res, next) => {
+  if (!proxyToken) return next()
+  const given = Buffer.from(String(req.query.token || ''))
+  const expected = Buffer.from(proxyToken)
+  if (given.length !== expected.length || !require('crypto').timingSafeEqual(given, expected)) {
+    return res.status(401).json({ error: 'Unauthorized' })
+  }
+  next()
+})
+
 app.post('/', async (req, res) => {
   res.json({
     location: await getWorkerLocation(),
